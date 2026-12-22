@@ -26,6 +26,9 @@ public class Main {
   <button id="submit">Submit</button>
   <h2 id="verdict"></h2>
 
+  <h3>Recent submissions</h3>
+  <ul id="history"></ul>
+
   <script>
     const select = document.getElementById("problem");
     fetch("/problems").then((r) => r.json()).then((problems) => {
@@ -56,7 +59,17 @@ public class Main {
         verdict.textContent = "Could not reach the server";
       }
       button.disabled = false;
+      loadHistory();
     };
+    async function loadHistory() {
+      const rows = await (await fetch("/submissions")).json();
+      document.getElementById("history").replaceChildren(...rows.map((r) => {
+        const li = document.createElement("li");
+        li.textContent = r.problem + ": " + r.verdict + " (" + new Date(r.createdAt).toLocaleString() + ")";
+        return li;
+      }));
+    }
+    loadHistory();
   </script>
 </body>
 </html>

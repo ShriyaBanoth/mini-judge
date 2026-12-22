@@ -1,6 +1,8 @@
 const express = require("express");
 const { Queue, Worker, QueueEvents } = require("bullmq");
 const judge = require("./judge");
+const { MongoClient } = require("mongodb");
+const submissions = new MongoClient("mongodb://127.0.0.1:27018").db("judge").collection("submissions");
 
 const connection = { host: "127.0.0.1", port: 6380 };
 const queue = new Queue("submissions", { connection });
@@ -10,6 +12,9 @@ new Worker("submissions", (job) => judge(job.data.code, job.data.id), { connecti
 const app = express();
 app.use(express.text());
 app.use(express.static("public"));
+app.get("/submissions", async (req, res) => {
+  res.json(await submissions.find({}, { projection: { code: 0 } }).sort({ createdAt: -1 }).limit(10).toArray());
+});
 app.get("/problems", (req, res) => res.json(judge.problems));
 
 app.post("/submit", async (req, res) => {
@@ -18,7 +23,9 @@ app.post("/submit", async (req, res) => {
   if (!Object.hasOwn(judge.problems, id)) return res.status(400).json({ error: "Unknown problem" });
   try {
     const job = await queue.add("judge", { code: req.body, id });
-    res.json({ verdict: await job.waitUntilFinished(events) });
+    const verdict = await job.waitUntilFinished(events);
+    await submissions.insertOne({ problem: id, code: req.body, verdict, createdAt: new Date() });
+    res.json({ verdict });
   } catch {
     res.status(500).json({ error: "Judging failed" });
   }
