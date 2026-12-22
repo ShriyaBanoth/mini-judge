@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Mini Judge</title>
+  <style>
+    body { font-family: sans-serif; max-width: 700px; margin: 30px auto; }
+    textarea { width: 100%; height: 300px; font-family: monospace; }
+    button { padding: 8px 20px; margin-top: 10px; }
+  </style>
+</head>
+<body>
+  <h1>Add Two Numbers</h1>
+  <p>Read two integers and print their sum. Keep the class name <b>Main</b>.</p>
+
+  <textarea id="code" spellcheck="false">import java.util.Scanner;
+
+public class Main {
+    public static void main(String[] args) {
+        Scanner sc = new Scanner(System.in);
+        // write your code here
+    }
+}</textarea>
+
+  <button id="submit">Submit</button>
+  <h2 id="verdict"></h2>
+
+  <script>
+    const button = document.getElementById("submit");
+    const verdict = document.getElementById("verdict");
+
+    button.onclick = async () => {
+      button.disabled = true;
+      verdict.textContent = "Judging...";
+      try {
+        const res = await fetch("/submit", {
+          method: "POST",
+          headers: { "Content-Type": "text/plain" },
+          body: document.getElementById("code").value,
+        });
+        const data = await res.json();
+        verdict.textContent = data.verdict || data.error;
+      } catch (err) {
+        verdict.textContent = "Could not reach the server";
+      }
+      button.disabled = false;
+    };
+  </script>
+</body>
+</html>
