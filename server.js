@@ -10,7 +10,7 @@ const events = new QueueEvents("submissions", { connection });
 new Worker("submissions", (job) => judge(job.data.code, job.data.id), { connection, concurrency: 2 });
 
 const app = express();
-app.use(express.text());
+app.use(express.text({ limit: "50kb" }));
 app.use(express.static("public"));
 app.get("/submissions", async (req, res) => {
   res.json(await submissions.find({}, { projection: { code: 0 } }).sort({ createdAt: -1 }).limit(10).toArray());

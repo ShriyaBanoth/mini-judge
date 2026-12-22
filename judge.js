@@ -13,10 +13,15 @@ const problems = {
 
 function inDocker(dir, command, input = "") {
   return new Promise((resolve, reject) => {
+    const name = "judge-" + require("crypto").randomUUID();
+    const mode = command.includes("javac") ? "rw" : "ro";
     const child = spawn("docker", [
-      "run", "--rm", "-i", "--network", "none", "--memory", "256m",
+      "run", "--rm", "-i", "--name", name,
+      "--user", `${process.getuid()}:${process.getgid()}`,
+      "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
+      "--read-only", "--tmpfs", "/tmp", "--memory-swap", "256m", "--network", "none", "--memory", "256m",
       "--cpus", "1", "--pids-limit", "64",
-      "-v", `${dir}:/code`, "-w", "/code",
+      "-v", `${dir}:/code:${mode}`, "-w", "/code",
       "eclipse-temurin:21-jdk", "sh", "-c", command,
     ]);
 
@@ -29,7 +34,11 @@ function inDocker(dir, command, input = "") {
     child.stdin.end(input);
 
     child.on("error", reject);
-    child.on("close", (status) => resolve({ status, stdout }));
+    const watchdog = setTimeout(() => spawn("docker", ["rm", "-f", name]), 30000);
+    child.on("close", (status) => {
+      clearTimeout(watchdog);
+      resolve({ status, stdout });
+    });
   });
 }
 
