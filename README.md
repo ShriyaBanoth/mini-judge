@@ -1,15 +1,8 @@
 # Mini Judge
 
-A small online judge that compiles and runs Java submissions inside Docker.
+An online judge that runs Java submissions in Docker, using Express, BullMQ and Redis.
 
-## Features
-- Verdicts: Accepted, Wrong Answer, Compile Error, Runtime Error, Time Limit Exceeded
-- Isolated runs with no network and limits on memory, CPU and processes
-- BullMQ and Redis queue that judges two submissions at a time
-- Three problems with multiple test cases
-
-## Flow
-Web page -> Express API -> BullMQ queue -> Worker -> Docker -> Verdict
+Verdicts: Accepted, Wrong Answer, Compile Error, Runtime Error, Time Limit Exceeded.
 
 ## Run locally
 Requires Node.js and Docker.
@@ -19,7 +12,4 @@ Requires Node.js and Docker.
     npm install
     node server.js
 
-Open http://localhost:3000
-
-## Limitations
-Local use only. It is not hardened for untrusted public users.
+Open http://localhost:3000. Local use only, not hardened for untrusted users.
