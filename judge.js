@@ -1,30 +1,48 @@
-const { spawnSync } = require("child_process");
+const { spawn } = require("child_process");
 const fs = require("fs");
 const path = require("path");
 
-const tests = [
-  { input: "2 3", expected: "5" },
-  { input: "-4 10", expected: "6" },
-  { input: "0 0", expected: "0" },
-];
+const problems = {
+  sum: { title: "Add Two Numbers", statement: "Print the sum of two integers.", tests: [
+    { input: "2 3", expected: "5" }, { input: "-4 10", expected: "6" }, { input: "0 0", expected: "0" } ] },
+  max: { title: "Largest of Three", statement: "Print the largest of three integers.", tests: [
+    { input: "1 9 4", expected: "9" }, { input: "-5 -2 -8", expected: "-2" }, { input: "7 7 7", expected: "7" } ] },
+  reverse: { title: "Reverse a Word", statement: "Read one word and print it reversed.", tests: [
+    { input: "hello", expected: "olleh" }, { input: "a", expected: "a" }, { input: "Java", expected: "avaJ" } ] },
+};
 
 function inDocker(dir, command, input = "") {
-  return spawnSync("docker", [
-    "run", "--rm", "-i", "--network", "none", "--memory", "256m",
-    "--cpus", "1", "--pids-limit", "64",
-    "-v", `${dir}:/code`, "-w", "/code",
-    "eclipse-temurin:21-jdk", "sh", "-c", command,
-  ], { input, encoding: "utf8" });
+  return new Promise((resolve, reject) => {
+    const child = spawn("docker", [
+      "run", "--rm", "-i", "--network", "none", "--memory", "256m",
+      "--cpus", "1", "--pids-limit", "64",
+      "-v", `${dir}:/code`, "-w", "/code",
+      "eclipse-temurin:21-jdk", "sh", "-c", command,
+    ]);
+
+    let stdout = "";
+    child.stdout.on("data", (data) => {
+      if (stdout.length < 10000) stdout += data;
+    });
+    child.stderr.resume();
+    child.stdin.on("error", () => {});
+    child.stdin.end(input);
+
+    child.on("error", reject);
+    child.on("close", (status) => resolve({ status, stdout }));
+  });
 }
 
-function judge(code) {
+async function judge(code, id) {
+  const tests = problems[id].tests;
   const dir = fs.mkdtempSync(path.join(__dirname, "job-"));
   try {
     fs.writeFileSync(path.join(dir, "Main.java"), code);
-    if (inDocker(dir, "timeout 20 javac Main.java").status !== 0) return "Compile Error";
+    const compile = await inDocker(dir, "timeout 20 javac Main.java");
+    if (compile.status !== 0) return "Compile Error";
 
     for (let i = 0; i < tests.length; i++) {
-      const run = inDocker(dir, "timeout 5 java Main", tests[i].input);
+      const run = await inDocker(dir, "timeout 5 java Main", tests[i].input);
       const where = ` on test ${i + 1}`;
       if (run.status === 124) return "Time Limit Exceeded" + where;
       if (run.status !== 0) return "Runtime Error" + where;
@@ -37,3 +55,4 @@ function judge(code) {
 }
 
 module.exports = judge;
+module.exports.problems = problems;

@@ -10,8 +10,9 @@
   </style>
 </head>
 <body>
-  <h1>Add Two Numbers</h1>
-  <p>Read two integers and print their sum. Keep the class name <b>Main</b>.</p>
+  <select id="problem"></select>
+  <h1 id="title"></h1>
+  <p id="statement"></p>
 
   <textarea id="code" spellcheck="false">import java.util.Scanner;
 
@@ -26,6 +27,17 @@ public class Main {
   <h2 id="verdict"></h2>
 
   <script>
+    const select = document.getElementById("problem");
+    fetch("/problems").then((r) => r.json()).then((problems) => {
+      for (const id in problems) select.add(new Option(problems[id].title, id));
+      const show = () => {
+        document.getElementById("title").textContent = problems[select.value].title;
+        document.getElementById("statement").textContent = problems[select.value].statement + " Keep the class name Main.";
+        document.getElementById("verdict").textContent = "";
+      };
+      select.onchange = show;
+      show();
+    });
     const button = document.getElementById("submit");
     const verdict = document.getElementById("verdict");
 
@@ -33,7 +45,7 @@ public class Main {
       button.disabled = true;
       verdict.textContent = "Judging...";
       try {
-        const res = await fetch("/submit", {
+        const res = await fetch("/submit?problem=" + select.value, {
           method: "POST",
           headers: { "Content-Type": "text/plain" },
           body: document.getElementById("code").value,
