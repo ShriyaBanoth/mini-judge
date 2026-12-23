@@ -29,7 +29,8 @@ function inDocker(dir, command, input = "") {
     child.stdout.on("data", (data) => {
       if (stdout.length < 10000) stdout += data;
     });
-    child.stderr.resume();
+    let stderr = "";
+    child.stderr.on("data", (data) => (stderr = (stderr + data).slice(-10000)));
     child.stdin.on("error", () => {});
     child.stdin.end(input);
 
@@ -37,7 +38,7 @@ function inDocker(dir, command, input = "") {
     const watchdog = setTimeout(() => spawn("docker", ["rm", "-f", name]), 30000);
     child.on("close", (status) => {
       clearTimeout(watchdog);
-      resolve({ status, stdout });
+      resolve({ status, stdout, stderr });
     });
   });
 }
@@ -51,19 +52,33 @@ async function judge(code, id, report = () => {}) {
     const compile = await inDocker(dir, "timeout 20 javac Main.java");
     if (compile.status !== 0) return "Compile Error";
 
+    const times = [];
     for (let i = 0; i < tests.length; i++) {
       await report(`Running test ${i + 1} of ${tests.length}`);
-      const run = await inDocker(dir, "timeout 5 java Main", tests[i].input);
+      const run = await inDocker(dir, 's=$(date +%s%N); timeout 5 java -Xmx192m Main; c=$?; echo "TIME $(( ($(date +%s%N) - s) / 1000000 ))" >&2; exit $c', tests[i].input);
       const where = ` on test ${i + 1}`;
+      if (run.status === 137 || run.stderr.includes("java.lang.OutOfMemoryError")) return "Memory Limit Exceeded" + where;
+      times.push((run.stderr.match(/TIME (\d+)\s*$/)?.[1] ?? "?") + " ms");
       if (run.status === 124) return "Time Limit Exceeded" + where;
       if (run.status !== 0) return "Runtime Error" + where;
       if (run.stdout.trim() !== tests[i].expected) return "Wrong Answer" + where;
     }
-    return "Accepted";
+    return `Accepted (${times.join(", ")})`;
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
 }
+
+const big = 100000;
+problems.twosum = {
+  title: "Two Sum",
+  statement: "Input: n, then n integers, then a target. Print the two indices (from 0) whose values add up to the target, smaller first.",
+  tests: [
+    { input: "4 2 7 11 15 9", expected: "0 1" },
+    { input: "3 3 2 4 6", expected: "1 2" },
+    { input: [big, ...Array.from({ length: big }, (_, i) => i + 1), 2 * big - 1].join(" "), expected: (big - 2) + " " + (big - 1) },
+  ],
+};
 
 module.exports = judge;
 module.exports.problems = problems;

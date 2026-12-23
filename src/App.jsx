@@ -56,7 +56,7 @@ function App() {
     }
   }
 
-  const color = (v) => (v === "Accepted" ? "#4ade80" : "#f87171");
+  const color = (v) => (v.startsWith("Accepted") ? "#4ade80" : "#f87171");
 
   return (
     <main style={{ maxWidth: 900, margin: "0 auto", padding: 24 }}>
