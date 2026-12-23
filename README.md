@@ -16,3 +16,6 @@ Open http://localhost:3000. Local use only, not hardened for untrusted users.
 
 ## Load test
 20 simultaneous submissions on a MacBook Air, worker concurrency 2: all Accepted, 21.9 s total, median 12.0 s, max 21.9 s.
+
+## Screenshot
+![Mini Judge](screenshot.png)
