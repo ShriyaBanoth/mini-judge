@@ -10,7 +10,9 @@ const start = Date.now();
 const run = async () => {
   const t = Date.now();
   const res = await fetch("http://localhost:3000/submit?problem=sum", { method: "POST", headers: { "Content-Type": "text/plain" }, body: code });
-  const { verdict } = await res.json();
+  const { jobId } = await res.json();
+  const stream = await (await fetch("http://localhost:3000/status/" + jobId)).text();
+  const verdict = JSON.parse(stream.trim().split("\n").pop().slice(6)).status;
   return { verdict, seconds: (Date.now() - t) / 1000 };
 };
 Promise.all(Array.from({ length: N }, run)).then((r) => {

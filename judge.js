@@ -42,15 +42,17 @@ function inDocker(dir, command, input = "") {
   });
 }
 
-async function judge(code, id) {
+async function judge(code, id, report = () => {}) {
   const tests = problems[id].tests;
   const dir = fs.mkdtempSync(path.join(__dirname, "job-"));
   try {
     fs.writeFileSync(path.join(dir, "Main.java"), code);
+    await report("Compiling");
     const compile = await inDocker(dir, "timeout 20 javac Main.java");
     if (compile.status !== 0) return "Compile Error";
 
     for (let i = 0; i < tests.length; i++) {
+      await report(`Running test ${i + 1} of ${tests.length}`);
       const run = await inDocker(dir, "timeout 5 java Main", tests[i].input);
       const where = ` on test ${i + 1}`;
       if (run.status === 124) return "Time Limit Exceeded" + where;

@@ -28,16 +28,32 @@ function App() {
 
   async function submit() {
     setBusy(true);
-    setVerdict("Judging...");
+    setVerdict("Submitting...");
+    const fail = (message) => {
+      setVerdict(message);
+      setBusy(false);
+    };
     try {
       const res = await fetch("/submit?problem=" + id, { method: "POST", headers: { "Content-Type": "text/plain" }, body: code });
-      const data = await res.json();
-      setVerdict(data.verdict || data.error);
-      await loadHistory();
+      const { jobId } = await res.json();
+      if (!jobId) return fail("Could not submit");
+      const source = new EventSource("/status/" + jobId);
+      source.onmessage = (e) => {
+        const { status, done } = JSON.parse(e.data);
+        setVerdict(status);
+        if (done) {
+          source.close();
+          setBusy(false);
+          loadHistory();
+        }
+      };
+      source.onerror = () => {
+        source.close();
+        fail("Connection lost");
+      };
     } catch {
-      setVerdict("Could not reach the server");
+      fail("Could not reach the server");
     }
-    setBusy(false);
   }
 
   const color = (v) => (v === "Accepted" ? "#4ade80" : "#f87171");
