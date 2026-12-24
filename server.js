@@ -1,5 +1,5 @@
 const express = require("express");
-const { Queue, Worker, QueueEvents } = require("bullmq");
+const { Queue, QueueEvents } = require("bullmq");
 const { MongoClient } = require("mongodb");
 const judge = require("./judge");
 
@@ -8,13 +8,6 @@ const queue = new Queue("submissions", { connection });
 const events = new QueueEvents("submissions", { connection });
 events.setMaxListeners(0);
 const submissions = new MongoClient("mongodb://127.0.0.1:27018").db("judge").collection("submissions");
-
-new Worker("submissions", async (job) => {
-  const { code, id } = job.data;
-  const verdict = await judge(code, id, (step) => job.updateProgress(step));
-  await submissions.insertOne({ problem: id, code, verdict, createdAt: new Date() });
-  return verdict;
-}, { connection, concurrency: 2 });
 
 const app = express();
 app.use(express.text({ limit: "50kb" }));

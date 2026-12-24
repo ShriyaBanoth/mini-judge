@@ -6,7 +6,8 @@
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
     "build": "esbuild src/App.jsx --bundle --minify --jsx=automatic --define:process.env.NODE_ENV=\\\"production\\\" --outfile=public/app.js",
-    "start": "npm run build && node server.js"
+    "start": "npm run build && node server.js",
+    "worker": "node worker.js"
   },
   "keywords": [],
   "author": "",
