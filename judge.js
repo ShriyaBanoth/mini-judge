@@ -22,7 +22,7 @@ function inDocker(dir, command, input = "") {
       "--read-only", "--tmpfs", "/tmp", "--memory-swap", "256m", "--network", "none", "--memory", "256m",
       "--cpus", "1", "--pids-limit", "64",
       "-v", `${dir}:/code:${mode}`, "-w", "/code",
-      "eclipse-temurin:21-jdk", "sh", "-c", command,
+      command.includes("python3") ? "python:3.12-slim" : "eclipse-temurin:21-jdk", "sh", "-c", command,
     ]);
 
     let stdout = "";
@@ -43,21 +43,22 @@ function inDocker(dir, command, input = "") {
   });
 }
 
-async function judge(code, id, report = () => {}) {
+async function judge(code, id, report = () => {}, language = "java") {
+  const py = language === "python";
   const tests = problems[id].tests;
   const dir = fs.mkdtempSync(path.join(__dirname, "job-"));
   try {
-    fs.writeFileSync(path.join(dir, "Main.java"), code);
+    fs.writeFileSync(path.join(dir, py ? "main.py" : "Main.java"), code);
     await report("Compiling");
-    const compile = await inDocker(dir, "timeout 20 javac Main.java");
+    const compile = await inDocker(dir, py ? 'timeout 20 python3 -c "compile(open(\'main.py\').read(), \'main.py\', \'exec\')"' : "timeout 20 javac Main.java");
     if (compile.status !== 0) return "Compile Error";
 
     const times = [];
     for (let i = 0; i < tests.length; i++) {
       await report(`Running test ${i + 1} of ${tests.length}`);
-      const run = await inDocker(dir, 's=$(date +%s%N); timeout 5 java -Xmx192m Main; c=$?; echo "TIME $(( ($(date +%s%N) - s) / 1000000 ))" >&2; exit $c', tests[i].input);
+      const run = await inDocker(dir, 's=$(date +%s%N); timeout 5 ' + (py ? "python3 main.py" : "java -Xmx192m Main") + '; c=$?; echo "TIME $(( ($(date +%s%N) - s) / 1000000 ))" >&2; exit $c', tests[i].input);
       const where = ` on test ${i + 1}`;
-      if (run.status === 137 || run.stderr.includes("java.lang.OutOfMemoryError")) return "Memory Limit Exceeded" + where;
+      if (run.status === 137 || run.stderr.includes("MemoryError")) return "Memory Limit Exceeded" + where;
       times.push((run.stderr.match(/TIME (\d+)\s*$/)?.[1] ?? "?") + " ms");
       if (run.status === 124) return "Time Limit Exceeded" + where;
       if (run.status !== 0) return "Runtime Error" + where;

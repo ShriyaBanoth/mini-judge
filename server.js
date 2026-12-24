@@ -2,11 +2,14 @@ const express = require("express");
 const { Queue, QueueEvents } = require("bullmq");
 const { MongoClient } = require("mongodb");
 const judge = require("./judge");
+const Redis = require("ioredis");
 
 const connection = { host: "127.0.0.1", port: 6380 };
 const queue = new Queue("submissions", { connection });
 const events = new QueueEvents("submissions", { connection });
 events.setMaxListeners(0);
+const redis = new Redis(connection);
+const LIMIT = Number(process.env.RATE_LIMIT || 5);
 const submissions = new MongoClient("mongodb://127.0.0.1:27018").db("judge").collection("submissions");
 
 const app = express();
@@ -22,7 +25,11 @@ app.get("/submissions", async (req, res) => {
 app.post("/submit", async (req, res) => {
   const id = req.query.problem;
   if (typeof req.body !== "string" || !Object.hasOwn(judge.problems, id)) return res.status(400).json({ error: "Bad request" });
-  const job = await queue.add("judge", { code: req.body, id });
+  const key = "rate:" + req.ip;
+  const [, [, count]] = await redis.multi().set(key, 0, "EX", 60, "NX").incr(key).exec();
+  if (count > LIMIT) return res.status(429).json({ error: "Too many submissions, wait a minute" });
+  const language = req.query.language === "python" ? "python" : "java";
+  const job = await queue.add("judge", { code: req.body, id, language });
   res.json({ jobId: job.id });
 });
 

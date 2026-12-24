@@ -20,3 +20,6 @@ Open http://localhost:3000. Local use only, not hardened for untrusted users.
 
 ## Screenshot
 ![Mini Judge](screenshot.png)
+
+## Python and rate limit
+Supports Java and Python. Limited to 5 submissions per minute per IP (change with RATE_LIMIT). Run once first: docker pull python:3.12-slim

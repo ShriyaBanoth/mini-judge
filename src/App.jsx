@@ -11,7 +11,10 @@ public class Main {
     }
 }`;
 
+const pyStarter = "# read with input(), print the answer\n";
+
 function App() {
+  const [language, setLanguage] = useState("java");
   const [problems, setProblems] = useState({});
   const [id, setId] = useState("sum");
   const [code, setCode] = useState(starter);
@@ -34,9 +37,9 @@ function App() {
       setBusy(false);
     };
     try {
-      const res = await fetch("/submit?problem=" + id, { method: "POST", headers: { "Content-Type": "text/plain" }, body: code });
-      const { jobId } = await res.json();
-      if (!jobId) return fail("Could not submit");
+      const res = await fetch("/submit?problem=" + id + "&language=" + language, { method: "POST", headers: { "Content-Type": "text/plain" }, body: code });
+      const { jobId, error } = await res.json();
+      if (!jobId) return fail(error || "Could not submit");
       const source = new EventSource("/status/" + jobId);
       source.onmessage = (e) => {
         const { status, done } = JSON.parse(e.data);
@@ -61,11 +64,15 @@ function App() {
   return (
     <main style={{ maxWidth: 900, margin: "0 auto", padding: 24 }}>
       <h1>Mini Judge</h1>
-      <select value={id} disabled={busy} onChange={(e) => { setId(e.target.value); setCode(starter); setVerdict(""); }}>
+      <select value={id} disabled={busy} onChange={(e) => { setId(e.target.value); setCode(language === "python" ? pyStarter : starter); setVerdict(""); }}>
         {Object.entries(problems).map(([key, p]) => <option key={key} value={key}>{p.title}</option>)}
       </select>
-      <p>{problems[id]?.statement} Keep the class name Main.</p>
-      <Editor height="360px" language="java" theme="vs-dark" value={code} onChange={(v) => setCode(v ?? "")} />
+      <select value={language} disabled={busy} onChange={(e) => { setLanguage(e.target.value); setCode(e.target.value === "python" ? pyStarter : starter); setVerdict(""); }}>
+        <option value="java">Java</option>
+        <option value="python">Python</option>
+      </select>
+      <p>{problems[id]?.statement} {language === "java" && "Keep the class name Main."}</p>
+      <Editor height="360px" language={language} theme="vs-dark" value={code} onChange={(v) => setCode(v ?? "")} />
       <button onClick={submit} disabled={busy} style={{ marginTop: 12, padding: "8px 24px" }}>Submit</button>
       <h2 style={{ color: busy ? "#facc15" : color(verdict) }}>{verdict}</h2>
       <h3>Recent submissions</h3>
